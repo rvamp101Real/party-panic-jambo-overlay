@@ -1,623 +1,117 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-  <title>Stage Banning</title>
-
-  <style>
-    :root {
-      --text: #f6f7fb;
-      --muted: #aab4c5;
-      --green: #38d878;
-      --red: #ff4f64;
-      --blue: #75b8ff;
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stage Banning</title><style>
+:root{--text:#f6f7fb;--muted:#aab4c5;--green:#38d878;--red:#ff4f64;--blue:#75b8ff}
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;padding:0;background:transparent!important;overflow:hidden}
+body{font-family:Arial,Helvetica,sans-serif;color:var(--text)}
+.wrap{width:100%;padding:22px}
+h1{margin:0 0 4px;text-align:center;font-size:clamp(24px,2.6vw,42px);font-weight:900}
+.sub{text-align:center;margin:0 0 16px;font-size:clamp(12px,1vw,17px)}
+.status{text-align:center;margin:10px 0 18px;font-size:clamp(13px,1.2vw,18px)}
+.board-grid{display:flex;flex-direction:column;align-items:center;gap:14px}
+.board-row{width:100%;display:flex;justify-content:center;gap:14px}
+.board{position:relative;width:min(29%,330px);min-height:150px;padding:18px 12px;border:3px solid var(--green);border-radius:15px;background-size:cover;background-position:center;background-repeat:no-repeat;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,.35);overflow:hidden}
+.board::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.35);z-index:0}
+.board>*{position:relative;z-index:1}
+.board-name{font-size:clamp(15px,1.5vw,23px);font-weight:800;line-height:1.15}
+.availability{margin-top:10px;color:var(--green);font-size:clamp(11px,1vw,15px);font-weight:900}
+.board.banned{border-color:var(--red)}
+.board.banned::before{background:linear-gradient(145deg,rgba(64,35,43,.70),rgba(36,26,35,.78))}
+.board.banned .availability{color:#ff9aa5}
+.banners{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin-top:8px}
+.banner{padding:4px 7px;background:#771f2b;border:1px solid #ff7c89;border-radius:6px;color:white;font-size:12px;font-weight:800;overflow-wrap:anywhere;max-width:100%}
+.hero{max-width:480px;margin:0 auto 20px;padding:14px;border:4px solid var(--blue);border-radius:18px;background:rgba(20,38,59,.96);text-align:center;box-shadow:0 0 24px rgba(117,184,255,.3)}
+.hero-label{color:#a9d4ff;font-size:clamp(12px,1.2vw,17px);font-weight:900;letter-spacing:.12em}
+.hero-name{margin-top:8px;font-size:clamp(20px,2.3vw,34px);font-weight:900}
+#error{max-width:600px;margin:20px auto;padding:12px;border:2px solid var(--red);border-radius:10px;background:rgba(50,10,15,.9);text-align:center}
+h1,.sub,.status,.board-name,.availability,.banner,.hero-label,.hero-name{text-shadow:-2px -2px 0 #000,0 -2px 0 #000,2px -2px 0 #000,-2px 0 0 #000,2px 0 0 #000,-2px 2px 0 #000,0 2px 0 #000,2px 2px 0 #000}
+.sub,.status{color:white;font-weight:800}
+</style></head>
+<body><div class="wrap"><h1>STAGE BANNING</h1><div class="sub">MARIO PARTY JAMBOREE</div>
+<div id="error" hidden>Unable to connect to the board-ban system.</div><div id="content"><div class="status">Connecting...</div></div></div>
+<script>
+let lastHTML = "";
+function render(state) {
+  const bothConfirmed = state.teams.team1.confirmed && state.teams.team2.confirmed;
+  let html = `<div class="status">Mario Party Jamboree · ${bothConfirmed ? "Both teams confirmed" : "Waiting for both teams to confirm"}</div>`;
+  if (bothConfirmed && state.selectedBoardId) {
+    html += `<div class="hero"><div class="hero-label">BOARD SELECTED</div><div class="hero-name">${esc(state.selectedBoardName)}</div></div>`;
+  }
+  html += '<div class="board-grid">';
+  for (const row of [state.boards.slice(0,3), state.boards.slice(3,7)]) {
+    html += '<div class="board-row">';
+    for (const board of row) {
+      // Preserve the GitHub overlay's existing rule: reveal bans only after both teams confirm.
+      const teams = bothConfirmed ? ["team1","team2"].filter(t => state.teams[t].bans.includes(board.id)) : [];
+      html += `<div class="board ${teams.length ? "banned" : ""}" style="background-image:url('${BOARD_IMAGES[board.id] || ""}')">
+        <div class="board-name">${esc(board.name)}</div>
+        <div class="availability">${teams.length ? "BANNED" : "AVAILABLE"}</div>
+        ${teams.length ? '<div class="banners">' + teams.map(t => `<span class="banner">Banned by ${esc(teamName(state,t))}</span>`).join("") + '</div>' : ""}
+      </div>`;
     }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    html,
-    body {
-      width: 100%;
-      height: 100%;
-      margin: 0;
-      padding: 0;
-      background: transparent !important;
-      overflow: hidden;
-    }
-
-    body {
-      font-family: Arial, Helvetica, sans-serif;
-      color: var(--text);
-    }
-
-    .wrap {
-      width: 100%;
-      padding: 22px;
-    }
-
-    h1 {
-      margin: 0 0 4px;
-      text-align: center;
-      font-size: clamp(24px, 2.6vw, 42px);
-      font-weight: 900;
-    }
-
-    .sub {
-      text-align: center;
-      margin: 0 0 16px;
-      color: var(--muted);
-      font-size: clamp(12px, 1vw, 17px);
-    }
-
-    .status {
-      text-align: center;
-      color: var(--muted);
-      margin: 10px 0 18px;
-      font-size: clamp(13px, 1.2vw, 18px);
-    }
-
-    .board-grid {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 14px;
-    }
-
-    .board-row {
-      width: 100%;
-      display: flex;
-      justify-content: center;
-      gap: 14px;
-    }
-
-  .board {
-  position: relative;
-
-  width: min(29%, 330px);
-  min-height: 150px;
-
-  padding: 18px 12px;
-
-  border: 3px solid var(--green);
-  border-radius: 15px;
-
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-
-  text-align: center;
-
-  box-shadow: 0 4px 12px rgba(0,0,0,.35);
-
-  overflow: hidden;
+    html += '</div>';
+  }
+  html += '</div>';
+  if (!bothConfirmed) {
+    html += `<div class="status">${["team1","team2"].map(t => esc(teamName(state,t)) + (state.teams[t].confirmed ? " confirmed" : " has not confirmed")).join(" · ")}</div>`;
+  }
+  if (html !== lastHTML) {
+    document.getElementById("content").innerHTML = html;
+    lastHTML = html;
+  }
 }
 
-.board::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-
-  background: rgba(0, 0, 0, 0.35);
-
-  z-index: 0;
-}
-
-.board > * {
-  position: relative;
-  z-index: 1;
-}
-
-    .board-name {
-      font-size: clamp(15px, 1.5vw, 23px);
-      font-weight: 800;
-      line-height: 1.15;
-    }
-
-    .availability {
-      margin-top: 10px;
-
-      color: var(--green);
-
-      font-size: clamp(11px, 1vw, 15px);
-      font-weight: 900;
-    }
-
-    .board.banned {
-      border-color: var(--red);
-
-      background:
-        linear-gradient(
-          145deg,
-          rgba(64, 35, 43, 0.95),
-          rgba(36, 26, 35, 0.95)
-        );
-    }
-
-    .board.banned .availability {
-      color: #ff9aa5;
-    }
-
-    .banners {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 5px;
-      margin-top: 8px;
-    }
-
-    .banner {
-      padding: 4px 7px;
-
-      background: #771f2b;
-      border: 1px solid #ff7c89;
-      border-radius: 6px;
-
-      color: white;
-
-      font-size: 12px;
-      font-weight: 800;
-    }
-
-    .selected-slot {
-      visibility: hidden;
-    }
-
-    .hero {
-      max-width: 480px;
-      margin: 0 auto 20px;
-      padding: 14px;
-
-      border: 4px solid var(--blue);
-      border-radius: 18px;
-
-      background: rgba(20, 38, 59, 0.96);
-
-      text-align: center;
-
-      box-shadow: 0 0 24px rgba(117,184,255,.3);
-    }
-
-    .hero-label {
-      color: #a9d4ff;
-
-      font-size: clamp(12px, 1.2vw, 17px);
-      font-weight: 900;
-
-      letter-spacing: .12em;
-    }
-
-    .hero-name {
-      margin-top: 8px;
-
-      font-size: clamp(20px, 2.3vw, 34px);
-      font-weight: 900;
-    }
-
-    #error {
-      display: none;
-
-      max-width: 600px;
-      margin: 20px auto;
-
-      padding: 12px;
-
-      border: 2px solid var(--red);
-      border-radius: 10px;
-
-      background: rgba(50, 10, 15, .9);
-
-      text-align: center;
-    }
-    /* Black outline for all overlay text */
-h1,
-.sub,
-.status,
-.board-name,
-.availability,
-.banner,
-.hero-label,
-.hero-name {
-  text-shadow:
-    -2px -2px 0 #000,
-     0px -2px 0 #000,
-     2px -2px 0 #000,
-    -2px  0px 0 #000,
-     2px  0px 0 #000,
-    -2px  2px 0 #000,
-     0px  2px 0 #000,
-     2px  2px 0 #000;
-}
-
-.sub,
-.status {
-  color: white;
-  font-weight: 800;
-}
-  </style>
-</head>
-
-<body>
-
-  <div class="wrap">
-
-    <h1>STAGE BANNING</h1>
-
-    <div class="sub">
-      MARIO PARTY JAMBOREE
-    </div>
-
-    <div id="error">
-      Unable to connect to the board-ban system.
-    </div>
-
-    <div id="content">
-      <div class="status">
-        Connecting...
-      </div>
-    </div>
-
-  </div>
-
-  <script>
-
-    /*
-      GOOGLE APPS SCRIPT DATA ENDPOINT
-    */
-
-    const API_URL =
-      "https://script.google.com/macros/s/AKfycbx82DD_fvhOT5CRhjd_hhSdB7waibdyqY03NCIYONpuA4WVOvt8a5DQ1g3bnFocjPwJ/exec";
-
-
-    let requestNumber = 0;
-
-    const BOARD_IMAGES = {
-  "Mega Wiggler's Tree Party": "wigglertreeparty.png",
-  "Roll 'em Raceway": "rollemraceway.png",
-  "Goomba Lagoon": "goombalagoon.png",
-  "Rainbow Galleria": "rainbowgalleria.png",
-  "Western Land": "westernland.png",
-  "Mario's Rainbow Castle": "mariorainbowcastle.png",
-  "King Bowser's Keep": "kingbowserkeep.png"
+const API_URL = "https://script.google.com/macros/s/AKfycbx82DD_fvhOT5CRhjd_hhSdB7waibdyqY03NCIYONpuA4WVOvt8a5DQ1g3bnFocjPwJ/exec";
+const BOARD_IMAGES = {
+  wiggler: "wigglertreeparty.png",
+  raceway: "rollemraceway.png",
+  lagoon: "goombalagoon.png",
+  galleria: "rainbowgalleria.png",
+  western: "westernland.png",
+  rainbow_castle: "mariorainbowcastle.png",
+  bowser_keep: "kingbowserkeep.png"
 };
-
-    function esc(value) {
-
-      return String(value ?? "").replace(
-        /[&<>"']/g,
-        character => ({
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-          '"': "&quot;",
-          "'": "&#39;"
-        })[character]
-      );
-
-    }
-
-
-    function teamName(team) {
-
-      return team === "team1"
-        ? "Team 1"
-        : "Team 2";
-
-    }
-
-
-    /*
-      GOOGLE RETURNS THE DATA TO THIS FUNCTION
-    */
-
-    window.receiveBoardState = function(state) {
-
-      document.getElementById("error").style.display = "none";
-
+const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+})[c]);
+const teamName = (state, team) => state.teams[team].name || (team === "team1" ? "Team 1" : "Team 2");
+// One request at a time, with a unique JSONP callback, so delayed responses cannot overwrite newer state.
+let inFlight = false;
+let sequence = 0;
+function refreshState() {
+  if (inFlight) return;
+  inFlight = true;
+  const script = document.createElement("script");
+  const callback = "receiveBoardState_" + (++sequence);
+  let timer;
+  let finished = false;
+  function finish(ok) {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timer);
+    script.remove();
+    delete window[callback];
+    inFlight = false;
+    document.getElementById("error").hidden = ok;
+  }
+  window[callback] = state => {
+    if (finished) return;
+    try {
+      if (!state?.teams?.team1 || !state?.teams?.team2 || !Array.isArray(state.boards)) throw new Error("Invalid state");
       render(state);
-
-    };
-
-
-    /*
-      REQUEST CURRENT BOARD STATE
-    */
-
-    function refreshState() {
-
-      requestNumber++;
-
-      const oldScript =
-        document.getElementById("state-request");
-
-      if (oldScript) {
-        oldScript.remove();
-      }
-
-
-      const script =
-        document.createElement("script");
-
-
-      script.id = "state-request";
-
-
-      script.src =
-        API_URL +
-        "?api=state" +
-        "&callback=receiveBoardState" +
-        "&t=" +
-        Date.now();
-
-
-      script.onerror = function() {
-
-        document.getElementById("error").style.display = "block";
-
-      };
-
-
-      document.body.appendChild(script);
-
+      finish(true);
+    } catch (error) {
+      console.error(error);
+      finish(false);
     }
-
-
-    /*
-      DRAW THE OVERLAY
-    */
-
-    function render(state) {
-
-      const bans = {};
-
-
-      ["team1", "team2"].forEach(team => {
-
-        state.teams[team].bans.forEach(id => {
-
-          if (!bans[id]) {
-            bans[id] = [];
-          }
-
-          bans[id].push(teamName(team));
-
-        });
-
-      });
-
-
-      const bothConfirmed =
-        state.teams.team1.confirmed &&
-        state.teams.team2.confirmed;
-
-
-      let html = `
-
-        <div class="status">
-
-          Mario Party Jamboree ·
-
-          ${
-            bothConfirmed
-              ? "Both teams confirmed"
-              : "Waiting for both teams to confirm"
-          }
-
-        </div>
-
-      `;
-
-
-      /*
-        SELECTED BOARD
-      */
-
-      if (bothConfirmed && state.selectedBoardId) {
-
-        html += `
-
-          <div class="hero">
-
-            <div class="hero-label">
-              BOARD SELECTED
-            </div>
-
-            <div class="hero-name">
-              ${esc(state.selectedBoardName)}
-            </div>
-
-          </div>
-
-        `;
-
-      }
-
-
-      /*
-        3 BOARDS TOP
-        4 BOARDS BOTTOM
-      */
-
-      const rows = [
-
-        state.boards.slice(0, 3),
-
-        state.boards.slice(3, 7)
-
-      ];
-
-
-      html += `<div class="board-grid">`;
-
-
-      rows.forEach(row => {
-
-        html += `<div class="board-row">`;
-
-
-        row.forEach(board => {
-
-          /*
-            KEEP THE PYRAMID SHAPE AFTER
-            THE WINNING BOARD MOVES UP
-          */
-
-         /* if (
-            state.selectedBoardId === board.id
-          ) {
-
-            html += `
-
-              <div class="board selected-slot">
-              </div>
-
-            `;
-
-            return;
-
-          }
-*/
-
-          const teamBans =
-            bans[board.id] || [];
-
-
-          const isBanned =
-  bothConfirmed && teamBans.length > 0;
-
-          const boardImage =
-  BOARD_IMAGES[board.name] || "";
-
-          html += `
-
-            <div
-  class="board ${isBanned ? "banned" : ""}"
-  style="background-image: url('${boardImage}')"
->
-
-              <div class="board-name">
-
-                ${esc(board.name)}
-
-              </div>
-
-
-              <div class="availability">
-
-                ${
-                  isBanned
-                    ? "BANNED"
-                    : "AVAILABLE"
-                }
-
-              </div>
-
-
-              ${
-                isBanned
-
-                  ? `
-
-                    <div class="banners">
-
-                      ${
-
-                        teamBans.map(team => `
-
-                          <span class="banner">
-
-                            Banned by ${esc(team)}
-
-                          </span>
-
-                        `).join("")
-
-                      }
-
-                    </div>
-
-                  `
-
-                  : ""
-
-              }
-
-            </div>
-
-          `;
-
-        });
-
-
-        html += `</div>`;
-
-      });
-
-
-      html += `</div>`;
-
-
-      /*
-        TEAM CONFIRMATION STATUS
-      */
-
-      if (!bothConfirmed) {
-
-        html += `
-
-          <div class="status">
-
-            ${
-              state.teams.team1.confirmed
-                ? "Team 1 confirmed"
-                : "Team 1 has not confirmed"
-            }
-
-            ·
-
-            ${
-              state.teams.team2.confirmed
-                ? "Team 2 confirmed"
-                : "Team 2 has not confirmed"
-            }
-
-          </div>
-
-        `;
-
-      }
-
-
-      document.getElementById("content").innerHTML = html;
-
-    }
-
-
-    /*
-      START
-    */
-
-    refreshState();
-
-
-    /*
-      CHECK GOOGLE EVERY 1.5 SECONDS
-    */
-
-    setInterval(
-      refreshState,
-      1500
-    );
-
-  </script>
-
-</body>
-</html>
+  };
+  script.onerror = () => finish(false);
+  timer = setTimeout(() => finish(false), 10000);
+  script.src = API_URL + "?api=state&callback=" + callback + "&t=" + Date.now();
+  document.body.appendChild(script);
+}
+refreshState();
+setInterval(refreshState, 1500);
+</script></body></html>
