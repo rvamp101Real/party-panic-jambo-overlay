@@ -37,7 +37,7 @@ function render(state) {
   const t = state.teams[TEAM];
 const liveBans = t.confirmed
   ? t.bans
-  : (state.previews?.[TEAM] ?? t.preview ?? []);
+  : (t.preview ?? []);
   const signature = JSON.stringify([t.name, t.players, liveBans, t.confirmed]);
   if (signature === lastTeam) return;
   document.getElementById("teamName").textContent = teamName(state, TEAM);
