@@ -35,7 +35,10 @@ const TEAM = "team1";
 let lastTeam = "";
 function render(state) {
   const t = state.teams[TEAM];
-  const signature = JSON.stringify([t.name, t.players, t.bans, t.confirmed]);
+const liveBans = t.confirmed
+  ? t.bans
+  : (state.previews?.[TEAM] ?? t.bans);
+  const signature = JSON.stringify([t.name, t.players, liveBans, t.confirmed]);
   if (signature === lastTeam) return;
   document.getElementById("teamName").textContent = teamName(state, TEAM);
   const players = Array.isArray(t.players) ? t.players : [];
@@ -43,7 +46,7 @@ function render(state) {
   // Only saved bans are in the API. Clicking a board without saving changes nothing here.
   for (let i=0; i<2; i++) {
     const slot = document.getElementById("ban" + i);
-    const id = t.bans[i];
+    const id = liveBans[i];
     const board = state.boards.find(b => b.id === id);
     const html = board && BOARD_IMAGES[id]
       ? `<img src="${BOARD_IMAGES[id]}" alt="${esc(board.name)}"><span class="board-label">${esc(board.name)}</span>`
@@ -51,7 +54,7 @@ function render(state) {
     if (slot.innerHTML !== html) slot.innerHTML = html;
   }
   const status = document.getElementById("confirmation");
-  status.textContent = t.confirmed ? "✓ CONFIRMED" : t.bans.length === 2 ? "AWAITING CONFIRMATION" : "AWAITING BANS";
+  status.textContent = t.confirmed ? "✓ CONFIRMED" : liveBans.length === 2 ? "AWAITING CONFIRMATION" : "AWAITING BANS";
   status.classList.toggle("confirmed", !!t.confirmed);
   // Fit exceptionally long names so the header never expands into the ban area.
   for (const id of ["teamName", "players"]) {
